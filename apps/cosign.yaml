@@ -1,0 +1,7 @@
+name: cosign
+
+# cf. https://docs.sigstore.dev/cosign/system_config/installation/
+install:
+  - type: brew
+    package: cosign
+    os: macos
