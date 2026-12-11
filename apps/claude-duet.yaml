@@ -1,0 +1,23 @@
+name: claude-duet
+
+# cf. https://support.claude.com/en/articles/18942477
+install:
+  - type: custom
+    os: macos
+    check: test -d "/Applications/Claude Duet.app"
+    version_cmd: defaults read "/Applications/Claude Duet.app/Contents/Info" CFBundleShortVersionString 2>/dev/null
+    script: |
+      (
+        set -e
+        tmp=$(mktemp -d)
+        trap 'hdiutil detach -quiet "$tmp/mnt" 2>/dev/null; rm -rf "$tmp"' EXIT
+        curl -fsSL -o "$tmp/Claude-Duet.dmg" https://downloads.claude.ai/claude-duet/mac/latest/Claude-Duet.dmg
+        hdiutil attach -nobrowse -quiet -mountpoint "$tmp/mnt" "$tmp/Claude-Duet.dmg"
+        # /Applications is writable only by admin users
+        sudo ditto "$tmp/mnt/Claude Duet.app" "/Applications/Claude Duet.app"
+      )
+    upgrade: |
+      # The app updates itself; overwriting it here would race with that updater
+      echo "claude-duet: updates itself, skipping"
+    uninstall: |
+      sudo rm -rf "/Applications/Claude Duet.app"
