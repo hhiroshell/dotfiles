@@ -1,0 +1,7 @@
+name: openvpn-connect
+
+# cf. https://openvpn.net/client/
+install:
+  - type: brew
+    cask: openvpn-connect
+    os: macos
