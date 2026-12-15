@@ -1,0 +1,12 @@
+name: kubelogin
+
+command: kubectl-oidc_login
+
+requires:
+  - kubectl
+
+# cf. https://github.com/int128/kubelogin#setup
+install:
+  - type: brew
+    package: kubelogin
+    os: macos
