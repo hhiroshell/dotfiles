@@ -24,7 +24,7 @@ It pursues neither perfect reproducibility nor a hands-off setup. The core princ
 
 4. **Separate dotfiles from app management.** pkgmux handles app existence, state, and versions. chezmoi handles file placement, OS diffs, and templates. No symlink dependency. OS-specific diffs are confined to chezmoi. **Mixing responsibilities is intentionally avoided.**
 
-5. **Doctor-centric design.** The system prioritizes `doctor` over `install`. Doctor checks installation presence, dependency satisfaction (`requires`), and version drift (pinned violations). It observes **"how things have drifted"** rather than asserting **"whether things are correct."**
+5. **Doctor-centric design.** The system prioritizes `doctor` over `install`. Doctor checks installation presence, dependency satisfaction (`requires`), version drift (pinned violations), and missing package sources (e.g. apt repositories disabled by a release upgrade). It observes **"how things have drifted"** rather than asserting **"whether things are correct."**
 
 ### When This Approach Works Well
 
