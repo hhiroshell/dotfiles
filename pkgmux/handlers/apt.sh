@@ -28,8 +28,9 @@ _apt_has_no_source() {
     local pkg
     pkg=$(echo "$install_entry" | jq -r '.package' | awk '{print $1}')
 
+    # Force C locale: the "Version table:" header is translated otherwise
     local sources
-    sources=$(apt-cache policy "$pkg" 2>/dev/null \
+    sources=$(LC_ALL=C apt-cache policy "$pkg" 2>/dev/null \
         | awk '/Version table:/{t=1; next} t && $1 ~ /^[0-9]+$/ && $2 !~ /^[0-9]+$/ {print $2}')
 
     # Unknown to apt-cache: nothing to judge
@@ -129,6 +130,13 @@ handler_apt_upgrade() {
             log_error "$app_name: pre_install script failed"
             return 1
         fi
+    fi
+
+    # apt-get --only-upgrade succeeds without doing anything when no repository
+    # provides the package, so report it instead of claiming an upgrade
+    if _apt_has_no_source "$install_entry"; then
+        log_error "$app_name: no apt source (repository missing or disabled), cannot upgrade"
+        return 1
     fi
 
     log_info "$app_name: upgrading via apt..."
