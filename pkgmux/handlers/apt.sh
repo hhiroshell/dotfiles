@@ -20,6 +20,34 @@ _apt_is_installed() {
     dpkg -s "$pkg" &>/dev/null
 }
 
+# True when no enabled apt repository provides the package, e.g. its repo was
+# disabled by a release upgrade. apt then only knows the installed version
+# (from /var/lib/dpkg/status), so the candidate never looks newer.
+_apt_has_no_source() {
+    local install_entry="$1"
+    local pkg
+    pkg=$(echo "$install_entry" | jq -r '.package' | awk '{print $1}')
+
+    local sources
+    sources=$(apt-cache policy "$pkg" 2>/dev/null \
+        | awk '/Version table:/{t=1; next} t && $1 ~ /^[0-9]+$/ && $2 !~ /^[0-9]+$/ {print $2}')
+
+    # Unknown to apt-cache: nothing to judge
+    [[ -n "$sources" ]] || return 1
+    ! grep -qv '^/var/lib/dpkg/status$' <<<"$sources"
+}
+
+# Print an issue message when the package has no enabled apt source
+handler_apt_source_issue() {
+    local app_name="$1"
+    local install_entry="$2"
+    local app_json="$3"
+
+    if _apt_has_no_source "$install_entry"; then
+        echo "no apt source (repository missing or disabled)"
+    fi
+}
+
 handler_apt_status() {
     local app_name="$1"
     local install_entry="$2"
@@ -85,7 +113,10 @@ handler_apt_upgrade() {
     local current_version latest_version
     current_version=$(handler_apt_current_version "$app_name" "$install_entry" "$app_json" 2>/dev/null) || true
     latest_version=$(handler_apt_latest_version "$app_name" "$install_entry" "$app_json" 2>/dev/null) || true
-    if [[ -n "$current_version" && -n "$latest_version" && "$current_version" == "$latest_version" ]]; then
+    # Without an apt source the candidate is just the installed version, so
+    # fall through and let pre_install restore the repository
+    if [[ -n "$current_version" && -n "$latest_version" && "$current_version" == "$latest_version" ]] \
+        && ! _apt_has_no_source "$install_entry"; then
         log_ok "$app_name: already up to date ($current_version)"
         return 0
     fi

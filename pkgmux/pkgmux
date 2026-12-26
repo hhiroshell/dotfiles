@@ -178,6 +178,7 @@ cmd_doctor() {
     local count_outdated=0
     local count_pinned_drift=0
     local count_missing_requires=0
+    local count_no_source=0
     local json_results=()
 
     $json_output || progress_start "${#apps[@]}"
@@ -318,6 +319,18 @@ cmd_doctor() {
             fi
         fi
 
+        # Check package source (e.g. apt repository disabled by a release upgrade)
+        local source_msg=""
+        local has_no_source=false
+        local source_func="handler_${handler_type}_source_issue"
+        if declare -f "$source_func" &>/dev/null; then
+            source_msg=$("$source_func" "$app" "$install_entry" "$app_json" 2>/dev/null) || true
+            if [[ -n "$source_msg" ]]; then
+                has_no_source=true
+                ((count_no_source++)) || true
+            fi
+        fi
+
         # Check pinned version drift (custom handler with pinned_version)
         local drift_msg=""
         local has_pinned_drift=false
@@ -356,6 +369,7 @@ cmd_doctor() {
                 --argjson pinned_version "$pinned_json" \
                 --argjson outdated "$is_outdated" \
                 --argjson pinned_drift "$has_pinned_drift" \
+                --argjson no_source "$has_no_source" \
                 --argjson missing_reqs "$missing_reqs_json" \
                 '{
                     name: $name,
@@ -365,6 +379,7 @@ cmd_doctor() {
                     pinned_version: $pinned_version,
                     outdated: $outdated,
                     pinned_drift: $pinned_drift,
+                    no_source: $no_source,
                     missing_requires: $missing_reqs,
                     skipped: false
                 }')")
@@ -372,6 +387,7 @@ cmd_doctor() {
             # Build output
             local issues=()
             [[ -n "$outdated_msg" ]] && issues+=("$outdated_msg")
+            [[ -n "$source_msg" ]] && issues+=("$source_msg")
             [[ -n "$drift_msg" ]] && issues+=("$drift_msg")
             [[ ${#missing_reqs[@]} -gt 0 ]] && issues+=("missing requires: ${missing_reqs[*]}")
 
@@ -394,6 +410,7 @@ cmd_doctor() {
             --argjson outdated "$count_outdated" \
             --argjson pinned_drift "$count_pinned_drift" \
             --argjson missing_requires "$count_missing_requires" \
+            --argjson no_source "$count_no_source" \
             '{
                 apps: .,
                 summary: {
@@ -401,12 +418,13 @@ cmd_doctor() {
                     not_installed: $not_installed,
                     outdated: $outdated,
                     pinned_drift: $pinned_drift,
-                    missing_requires: $missing_requires
+                    missing_requires: $missing_requires,
+                    no_source: $no_source
                 }
             }'
     else
         echo
-        log_info "Summary: $count_installed installed, $count_not_installed not installed, $count_outdated outdated, $count_pinned_drift pinned drift, $count_missing_requires missing requires"
+        log_info "Summary: $count_installed installed, $count_not_installed not installed, $count_outdated outdated, $count_pinned_drift pinned drift, $count_missing_requires missing requires, $count_no_source no source"
     fi
 }
 
