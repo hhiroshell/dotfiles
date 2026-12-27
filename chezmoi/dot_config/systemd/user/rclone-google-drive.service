@@ -1,0 +1,31 @@
+# Mount Google Drive at ~/GoogleDrive with rclone.
+# Enable with: systemctl --user enable --now rclone-google-drive.service
+#
+# This is a service rather than a .mount unit because systemd regards a .mount
+# unit as active as long as the mount point exists, even if rclone is dead.
+
+[Unit]
+Description=Mount Google Drive with rclone
+ConditionPathExists=%h/.config/rclone/rclone.conf
+# Keep retrying, since the network may not be up yet at login
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+# Google may rate-limit rclone's shared client ID, and the retries can take minutes
+TimeoutStartSec=5min
+# Clear a stale mount left behind when rclone was killed with the whole session
+ExecStartPre=-/usr/bin/fusermount3 -uz %h/GoogleDrive
+ExecStartPre=/usr/bin/mkdir -p %h/GoogleDrive
+ExecStart=/usr/local/bin/rclone mount GoogleDrive: %h/GoogleDrive \
+    --config %h/.config/rclone/rclone.conf \
+    --cache-dir %h/.cache/rclone \
+    --vfs-cache-mode full
+ExecStopPost=-/usr/bin/fusermount3 -uz %h/GoogleDrive
+# rclone exits with 143 on SIGTERM
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

@@ -5,4 +5,5 @@ LICENSE
 {{ if ne .chezmoi.os "linux" }}
 .config/fcitx5
 .config/keyd
+.config/systemd
 {{ end }}

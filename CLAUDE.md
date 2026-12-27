@@ -168,6 +168,7 @@ chezmoi manages these key configurations:
 - `dot_config/lazygit/` → `~/.config/lazygit/` - Lazygit configuration
 - `dot_config/tmux/` → `~/.config/tmux/` - tmux configuration
 - `dot_config/starship.toml` → `~/.config/starship.toml` - Shell prompt configuration
+- `dot_config/systemd/user/rclone-google-drive.service` → `~/.config/systemd/user/rclone-google-drive.service` - systemd user unit that mounts Google Drive at `~/GoogleDrive` with rclone (Linux only; enable with `systemctl --user enable --now rclone-google-drive.service`)
 - `dot_config/zsh/` → `~/.config/zsh/` - Modular zsh configuration files (git, kubernetes, misc, sdk)
 - `dot_gitconfig`, `dot_gitignore_global` → `~/.gitconfig`, `~/.gitignore_global` - Git configuration
 - `private_dot_ssh/config` → `~/.ssh/config` - SSH configuration
@@ -179,7 +180,7 @@ chezmoi uses Go templates for OS-specific settings:
 - Kitty: font_size 13 (macOS) / 10 (Linux)
 - Claude Code: notify-send hooks on Linux only
 - Zsh misc.zsh: clipboard aliases (pbcopy/pbpaste via xclip) on Linux only
-- fcitx5 / keyd configs: deployed on Linux only (excluded via `.chezmoiignore`)
+- fcitx5 / keyd / systemd configs: deployed on Linux only (excluded via `.chezmoiignore`)
 
 Template files use `{{ .chezmoi.os }}` to conditionally include platform-specific content.
 
