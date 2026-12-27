@@ -163,7 +163,7 @@ chezmoi manages these key configurations:
 - `dot_config/private_fcitx5/private_config` → `~/.config/fcitx5/config` - fcitx5 global options (Linux only; IME on/off bound to Henkan/Muhenkan)
 - `dot_config/ghostty/config.tmpl` → `~/.config/ghostty/config` - Ghostty terminal (templated for OS-specific font-size)
 - `dot_config/helix/` → `~/.config/helix/` - Helix editor configuration
-- `dot_config/keyd/default.conf` → `~/.config/keyd/default.conf` - keyd key remapping (Linux only; symlinked from `/etc/keyd/default.conf` by `apps/keyd.yaml`, apply with `sudo keyd reload`)
+- `dot_config/keyd/default.conf` → `~/.config/keyd/default.conf` - keyd key remapping (Linux only; Alt tap for IME on/off, PrtSc as Super, CapsLock as Escape; symlinked from `/etc/keyd/default.conf` by `apps/keyd.yaml`, apply with `sudo keyd reload`)
 - `dot_config/kitty/kitty.conf.tmpl` → `~/.config/kitty/kitty.conf` - Kitty terminal (templated for OS-specific font_size)
 - `dot_config/lazygit/` → `~/.config/lazygit/` - Lazygit configuration
 - `dot_config/tmux/` → `~/.config/tmux/` - tmux configuration
