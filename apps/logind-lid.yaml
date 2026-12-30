@@ -1,0 +1,28 @@
+name: logind-lid
+
+# Keep running with the lid closed while on external power, so that the laptop
+# can be used remotely. On battery, closing the lid still suspends.
+#
+# Only the setting that differs from the defaults is written. On Ubuntu, these
+# already keep the laptop awake on external power:
+#   - lid closed with an external monitor: HandleLidSwitchDocked=ignore (logind)
+#   - left idle: sleep-inactive-ac-timeout=0 (GNOME)
+#
+# systemd-logind runs with ProtectHome=yes and cannot read files under $HOME, so
+# the config is written to /etc directly instead of being symlinked from chezmoi.
+# cf. https://www.freedesktop.org/software/systemd/man/latest/logind.conf.html
+install:
+  - type: custom
+    os: linux
+    check: grep -qx 'HandleLidSwitchExternalPower=ignore' /etc/systemd/logind.conf.d/lid.conf
+    script: |
+      (
+        set -e
+        sudo mkdir -p /etc/systemd/logind.conf.d
+        printf '[Login]\nHandleLidSwitchExternalPower=ignore\n' \
+          | sudo tee /etc/systemd/logind.conf.d/lid.conf >/dev/null
+        sudo systemctl reload systemd-logind
+      )
+    uninstall: |
+      sudo rm -f /etc/systemd/logind.conf.d/lid.conf
+      sudo systemctl reload systemd-logind
