@@ -1,0 +1,53 @@
+name: rdp-tailscale-only
+
+requires:
+  - tailscale
+
+# GNOME Desktop Sharing listens on every interface and has no setting to limit
+# that, so anyone on the same Wi-Fi could try to log in. Drop RDP (3389) unless
+# it arrives through Tailscale. The rule sits in its own nftables table and
+# touches no other port, so ufw can stay off and Docker's rules are unaffected.
+# cf. https://wiki.nftables.org/wiki-nftables/index.php/Main_Page
+install:
+  - type: custom
+    os: linux
+    check: systemctl is-enabled --quiet rdp-tailscale-only.service && systemctl is-active --quiet rdp-tailscale-only.service
+    script: |
+      (
+      set -e
+      sudo tee /etc/rdp-tailscale-only.nft >/dev/null <<'NFT'
+      table inet rdp_tailscale_only
+      delete table inet rdp_tailscale_only
+      table inet rdp_tailscale_only {
+        chain input {
+          type filter hook input priority filter - 10; policy accept;
+          iifname != { "lo", "tailscale0" } tcp dport 3389 drop
+        }
+      }
+      NFT
+      sudo tee /etc/systemd/system/rdp-tailscale-only.service >/dev/null <<'UNIT'
+      [Unit]
+      Description=Accept RDP only through Tailscale
+      DefaultDependencies=no
+      After=local-fs.target
+      Before=network-pre.target shutdown.target
+      Wants=network-pre.target
+      Conflicts=shutdown.target
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/sbin/nft -f /etc/rdp-tailscale-only.nft
+      ExecStop=/usr/sbin/nft delete table inet rdp_tailscale_only
+
+      [Install]
+      WantedBy=multi-user.target
+      UNIT
+      sudo systemctl daemon-reload
+      sudo systemctl enable rdp-tailscale-only.service
+      sudo systemctl restart rdp-tailscale-only.service
+      )
+    uninstall: |
+      sudo systemctl disable --now rdp-tailscale-only.service
+      sudo rm -f /etc/systemd/system/rdp-tailscale-only.service /etc/rdp-tailscale-only.nft
+      sudo systemctl daemon-reload
