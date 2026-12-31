@@ -1,0 +1,61 @@
+name: rdp-tailscale-only
+
+requires:
+  - tailscale
+
+# GNOME Desktop Sharing listens on every interface and has no setting to limit
+# that, so anyone on the same Wi-Fi could try to log in. Drop RDP unless it
+# arrives through Tailscale. The range covers the ports GNOME falls back to when
+# 3389 is taken (negotiate-port). Nothing else is touched, so ufw can stay off
+# and Docker's rules are unaffected.
+#
+# The service keeps nft running because it owns the table ("flags owner"): others
+# cannot flush the table, and it exists exactly as long as the service is active,
+# which is what the check relies on.
+# cf. https://wiki.nftables.org/wiki-nftables/index.php/Main_Page
+install:
+  - type: custom
+    os: linux
+    check: systemctl is-enabled --quiet rdp-tailscale-only.service && systemctl is-active --quiet rdp-tailscale-only.service
+    # Every step needs its own "|| exit 1": pkgmux evals the script inside an if,
+    # where bash ignores "set -e".
+    script: |
+      (
+      sudo tee /etc/rdp-tailscale-only.nft >/dev/null <<'NFT' || exit 1
+      table inet rdp_tailscale_only
+      delete table inet rdp_tailscale_only
+      table inet rdp_tailscale_only {
+        flags owner
+        chain input {
+          type filter hook input priority filter - 10; policy accept;
+          iifname != { "lo", "tailscale0" } tcp dport 3389-3399 drop
+        }
+      }
+      NFT
+      sudo tee /etc/systemd/system/rdp-tailscale-only.service >/dev/null <<'UNIT' || exit 1
+      [Unit]
+      Description=Accept RDP only through Tailscale
+      DefaultDependencies=no
+      After=local-fs.target
+      Before=network-pre.target shutdown.target
+      Wants=network-pre.target
+      Conflicts=shutdown.target
+
+      [Service]
+      Type=exec
+      ExecStart=/bin/bash -c "exec /usr/sbin/nft -i < <(echo 'include \"/etc/rdp-tailscale-only.nft\"'; exec sleep infinity)"
+      ExecStartPost=/usr/bin/timeout 5 /bin/sh -c "until /usr/sbin/nft list table inet rdp_tailscale_only | grep -q owner; do sleep 0.1; done"
+      Restart=always
+      RestartSec=1
+
+      [Install]
+      WantedBy=multi-user.target
+      UNIT
+      sudo systemctl daemon-reload || exit 1
+      sudo systemctl enable rdp-tailscale-only.service || exit 1
+      sudo systemctl restart rdp-tailscale-only.service || exit 1
+      )
+    uninstall: |
+      sudo systemctl disable --now rdp-tailscale-only.service
+      sudo rm -f /etc/systemd/system/rdp-tailscale-only.service /etc/rdp-tailscale-only.nft
+      sudo systemctl daemon-reload

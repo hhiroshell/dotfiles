@@ -1,0 +1,27 @@
+name: tailscale
+
+# Joining the tailnet is a manual step after install: sudo tailscale up
+# Linux only on purpose: the Macs this repo manages may be company machines.
+# cf. https://tailscale.com/docs/install/linux
+install:
+  - type: apt
+    package: tailscale
+    os: linux
+    # The key lives in /usr/share/keyrings, not /etc/apt/keyrings, because the
+    # tailscale-archive-keyring package keeps that path up to date.
+    # Download to a temporary file first, so that a failed download (e.g. a new
+    # Ubuntu release Tailscale has no packages for yet) keeps the working key.
+    pre_install: |
+      (
+      codename=$(. /etc/os-release && echo "$VERSION_CODENAME") || exit 1
+      key=$(mktemp) || exit 1
+      trap 'rm -f "$key"' EXIT
+      curl -fsSL "https://pkgs.tailscale.com/stable/ubuntu/${codename}.noarmor.gpg" -o "$key" || exit 1
+      sudo install -m 0644 "$key" /usr/share/keyrings/tailscale-archive-keyring.gpg || exit 1
+      echo "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/ubuntu ${codename} main" \
+        | sudo tee /etc/apt/sources.list.d/tailscale.list >/dev/null || exit 1
+      sudo apt-get update
+      )
+    uninstall: |
+      sudo rm -f /etc/apt/sources.list.d/tailscale.list
+      sudo rm -f /usr/share/keyrings/tailscale-archive-keyring.gpg
